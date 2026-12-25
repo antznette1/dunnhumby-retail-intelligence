@@ -1,0 +1,848 @@
+# ============================================================
+# DUNNHUMBY RETAIL INTELLIGENCE
+# Semantic metric registry
+#
+# Defines trusted business metrics for analytics and AI.
+# Monetary values are expressed in USD.
+# ============================================================
+
+version: "1.0"
+
+domain: retail_intelligence
+
+default_currency: USD
+
+metrics:
+
+  retailer_revenue:
+    label: Retailer Revenue
+
+    description: >
+      Recorded revenue received by the retailer,
+      including manufacturer coupon reimbursement.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: sum
+    expression: "SUM(sales_value)"
+    unit: USD
+    additive: true
+
+    aliases:
+      - revenue
+      - sales
+      - sales revenue
+      - retailer sales
+
+    limitations:
+      - Revenue is not profit.
+      - Represents the observed household population.
+      - Does not represent total retailer-wide sales.
+
+
+  customer_expenditure:
+    label: Customer Expenditure
+
+    description: >
+      Recorded customer expenditure after manufacturer
+      coupon discounts.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: sum
+    expression: "SUM(customer_expenditure)"
+    unit: USD
+    additive: true
+
+    aliases:
+      - customer spending
+      - customer spend
+      - shopper expenditure
+
+    limitations:
+      - Distinct from retailer revenue.
+      - Negative expenditure records are retained.
+
+
+  total_baskets:
+    label: Total Baskets
+
+    description: >
+      Number of distinct recorded shopping baskets.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: count_distinct
+    expression: "COUNT(DISTINCT basket_id)"
+    unit: count
+    additive: false
+
+    aliases:
+      - baskets
+      - shopping baskets
+      - shopping trips
+
+    limitations:
+      - A basket can contain multiple product lines.
+      - Do not sum distinct basket counts across departments.
+
+
+  active_households:
+    label: Active Households
+
+    description: >
+      Number of distinct households with recorded
+      transaction activity during the selected period.
+
+    source: mart.fact_transaction
+    grain: household
+    aggregation: count_distinct
+    expression: "COUNT(DISTINCT household_key)"
+    unit: count
+    additive: false
+
+    aliases:
+      - active customers
+      - purchasing households
+      - shopping households
+
+    limitations:
+      - Households are not individual customers.
+      - First observed purchase does not establish acquisition.
+      - Inactive households are excluded from this metric.
+
+
+  transaction_lines:
+    label: Transaction Lines
+
+    description: >
+      Number of recorded basket-product combinations.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: count
+    expression: "COUNT(*)"
+    unit: count
+    additive: true
+
+    aliases:
+      - transaction records
+      - product lines
+      - sales records
+
+    limitations:
+      - Transaction lines are not distinct shopping baskets.
+      - Transaction lines are not physical units sold.
+
+
+  recorded_quantity:
+    label: Recorded Quantity
+
+    description: >
+      Sum of the quantities recorded in transaction data.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: sum
+    expression: "SUM(quantity)"
+    unit: recorded_quantity
+    additive: true
+
+    aliases:
+      - quantity
+      - recorded units
+
+    limitations:
+      - Quantities may use different measurement conventions.
+      - Do not interpret as physical item counts without validation.
+
+
+  average_basket_revenue:
+    label: Average Basket Revenue
+
+    description: >
+      Arithmetic mean retailer revenue per distinct basket.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: ratio
+
+    expression: >
+      SUM(sales_value)
+      / NULLIF(COUNT(DISTINCT basket_id), 0)
+
+    unit: USD
+    additive: false
+
+    aliases:
+      - mean basket revenue
+      - average basket value
+      - revenue per basket
+
+    limitations:
+      - Sensitive to high-value baskets.
+      - Not equivalent to median basket revenue.
+      - For product segments, includes only selected product-line revenue per qualifying basket.
+      - Recalculate from underlying totals when aggregating.
+
+
+  average_basket_expenditure:
+    label: Average Basket Expenditure
+
+    description: >
+      Arithmetic mean customer expenditure per basket.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: ratio
+
+    expression: >
+      SUM(customer_expenditure)
+      / NULLIF(COUNT(DISTINCT basket_id), 0)
+
+    unit: USD
+    additive: false
+
+    aliases:
+      - average customer spend per basket
+      - mean basket expenditure
+
+    limitations:
+      - Distinct from average retailer revenue per basket.
+
+
+  median_basket_revenue:
+    label: Median Basket Revenue
+
+    description: >
+      Median retailer revenue across individual baskets.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: median
+
+    pre_aggregation:
+      group_by:
+        - basket_id
+      expression: "SUM(sales_value)"
+      output_column: basket_revenue
+
+    expression: "MEDIAN(basket_revenue)"
+    unit: USD
+    additive: false
+
+    aliases:
+      - typical basket revenue
+      - typical basket value
+      - median basket value
+
+    limitations:
+      - Aggregate transaction lines to basket level first.
+      - Cannot substitute for mean in revenue decomposition.
+      - Do not calculate the median of aggregated medians.
+
+
+  median_basket_expenditure:
+    label: Median Basket Expenditure
+
+    description: >
+      Median customer expenditure across individual baskets.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: median
+
+    pre_aggregation:
+      group_by:
+        - basket_id
+      expression: "SUM(customer_expenditure)"
+      output_column: basket_expenditure
+
+    expression: "MEDIAN(basket_expenditure)"
+    unit: USD
+    additive: false
+
+    aliases:
+      - typical customer spend per basket
+      - typical basket expenditure
+      - median basket spending
+
+    limitations:
+      - Aggregate transaction lines to basket level first.
+      - Distinct from median retailer revenue.
+
+
+  baskets_per_household:
+    label: Baskets per Active Household
+
+    description: >
+      Mean number of recorded baskets per active household
+      during the selected observation period.
+
+    source: mart.fact_transaction
+    grain: household
+    aggregation: ratio
+
+    expression: >
+      COUNT(DISTINCT basket_id) * 1.0
+      / NULLIF(COUNT(DISTINCT household_key), 0)
+
+    unit: baskets_per_household
+    additive: false
+
+    aliases:
+      - shopping frequency
+      - purchase frequency
+      - baskets per household
+
+    limitations:
+      - Includes active households only.
+      - Depends on the selected observation period.
+
+
+  revenue_per_household:
+    label: Revenue per Active Household
+
+    description: >
+      Mean retailer revenue per purchasing household
+      during the selected period.
+
+    source: mart.fact_transaction
+    grain: household
+    aggregation: ratio
+
+    expression: >
+      SUM(sales_value)
+      / NULLIF(COUNT(DISTINCT household_key), 0)
+
+    unit: USD
+    additive: false
+
+    aliases:
+      - average household revenue
+      - revenue per customer household
+
+    limitations:
+      - Not customer lifetime value.
+      - Not annual revenue unless an annual period is selected.
+
+
+  average_lines_per_basket:
+    label: Average Product Lines per Basket
+
+    description: >
+      Mean number of recorded product lines per basket.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: ratio
+
+    expression: >
+      COUNT(*) * 1.0
+      / NULLIF(COUNT(DISTINCT basket_id), 0)
+
+    unit: lines_per_basket
+    additive: false
+
+    aliases:
+      - average basket size by product lines
+      - mean product lines per basket
+
+    limitations:
+      - Product lines are not physical item quantities.
+
+
+  median_lines_per_basket:
+    label: Median Product Lines per Basket
+
+    description: >
+      Median number of recorded product lines across
+      individual baskets.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: median
+
+    pre_aggregation:
+      group_by:
+        - basket_id
+      expression: "COUNT(*)"
+      output_column: product_lines
+
+    expression: "MEDIAN(product_lines)"
+    unit: lines_per_basket
+    additive: false
+
+    aliases:
+      - typical basket size by product lines
+      - typical product lines per basket
+
+    limitations:
+      - Product lines are not physical item quantities.
+
+  # ==========================================================
+  # CUSTOMER AND BASKET INTELLIGENCE
+  # ==========================================================
+
+  median_household_expenditure:
+    label: Median Household Expenditure
+
+    description: >
+      Median total customer expenditure across purchasing
+      households during the selected period.
+
+    source: mart.fact_transaction
+    grain: household
+    aggregation: median
+
+    pre_aggregation:
+      group_by:
+        - household_key
+      expression: "SUM(customer_expenditure)"
+      output_column: household_expenditure
+
+    expression: "MEDIAN(household_expenditure)"
+    unit: USD
+    additive: false
+
+    aliases:
+      - typical household spending
+      - median customer household spending
+
+    limitations:
+      - Includes purchasing households only.
+      - Households may have unequal observation histories.
+      - Depends on the selected observation period.
+
+
+  p95_basket_revenue:
+    label: 95th Percentile Basket Revenue
+
+    description: >
+      Basket revenue threshold at or below which
+      approximately 95 percent of recorded baskets fall.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: percentile
+
+    pre_aggregation:
+      group_by:
+        - basket_id
+      expression: "SUM(sales_value)"
+      output_column: basket_revenue
+
+    expression: "QUANTILE_CONT(basket_revenue, 0.95)"
+    unit: USD
+    additive: false
+
+    aliases:
+      - 95th percentile basket value
+      - high value basket threshold
+      - p95 basket revenue
+
+    limitations:
+      - Uses continuous percentile interpolation.
+      - Does not measure the revenue share of the top 5 percent.
+      - Recalculate from individual baskets for each period.
+
+
+  # ==========================================================
+  # PRODUCT AND STORE INTELLIGENCE
+  # ==========================================================
+
+  distinct_products_purchased:
+    label: Distinct Products Purchased
+
+    description: >
+      Number of distinct product identifiers appearing
+      in recorded transactions during the selected period.
+
+    source: mart.fact_transaction
+    grain: product
+    aggregation: count_distinct
+    expression: "COUNT(DISTINCT t.product_id)"
+    unit: count
+    additive: false
+
+    aliases:
+      - products purchased
+      - unique products sold
+      - distinct purchased SKUs
+
+    limitations:
+      - Does not measure the entire available assortment.
+      - Includes products appearing in zero-revenue records.
+
+
+  active_stores:
+    label: Active Stores
+
+    description: >
+      Number of distinct stores with recorded transaction
+      activity during the selected period.
+
+    source: mart.fact_transaction
+    grain: store
+    aggregation: count_distinct
+    expression: "COUNT(DISTINCT store_id)"
+    unit: count
+    additive: false
+
+    aliases:
+      - stores
+      - stores with transactions
+      - purchasing locations
+
+    limitations:
+      - Represents stores observed in the dataset.
+      - Does not establish the retailer's total store estate.
+
+
+  basket_penetration:
+    label: Basket Penetration
+
+    description: >
+      Percentage of all baskets in the selected population
+      and period containing a specified product or category.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: contextual_ratio
+
+    numerator: "COUNT(DISTINCT basket_id)"
+    denominator: "COUNT(DISTINCT basket_id)"
+
+    denominator_scope: exclude_segment_filter
+    requires_segment: true
+
+    unit: percentage
+    scale: 100
+    additive: false
+
+    aliases:
+      - product basket penetration
+      - category basket penetration
+      - department basket penetration
+
+    limitations:
+      - Numerator includes the selected product or category.
+      - Denominator includes all eligible baskets.
+      - Preserve period and population filters.
+      - Penetration across categories can exceed 100 percent.
+
+
+  household_penetration:
+    label: Household Penetration
+
+    description: >
+      Percentage of purchasing households in the selected
+      population and period that purchased from a specified
+      product or category.
+
+    source: mart.fact_transaction
+    grain: household
+    aggregation: contextual_ratio
+
+    numerator: "COUNT(DISTINCT household_key)"
+    denominator: "COUNT(DISTINCT household_key)"
+
+    denominator_scope: exclude_segment_filter
+    requires_segment: true
+
+    unit: percentage
+    scale: 100
+    additive: false
+
+    aliases:
+      - customer penetration
+      - category household penetration
+      - department household penetration
+
+    limitations:
+      - Numerator includes the selected product or category.
+      - Denominator includes all eligible purchasing households.
+      - Preserve period and population filters.
+      - Households are not individual customers.
+
+
+  # ==========================================================
+  # DISCOUNT INTELLIGENCE
+  # ==========================================================
+
+  total_retail_discounts:
+    label: Total Retail Discounts
+
+    description: >
+      Net value of recorded retail discounts, expressed
+      as a positive discount amount when discounts exceed
+      any positive source adjustments.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: sum
+    expression: "-SUM(retail_disc)"
+    unit: USD
+    additive: true
+
+    aliases:
+      - retail discounts
+      - retailer discounts
+
+    limitations:
+      - Original source discount signs are preserved.
+      - Positive source adjustments reduce the net discount.
+      - Does not represent manufacturer coupon discounts.
+
+
+  total_manufacturer_coupon_discounts:
+    label: Total Manufacturer Coupon Discounts
+
+    description: >
+      Total recorded manufacturer coupon discounts,
+      expressed as a positive discount amount.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: sum
+    expression: "-SUM(coupon_disc)"
+    unit: USD
+    additive: true
+
+    aliases:
+      - manufacturer coupon savings
+      - manufacturer coupon discounts
+
+    limitations:
+      - Distinct from retailer-funded discounts.
+      - Discount amount does not measure redemption events.
+
+
+  total_coupon_match_discounts:
+    label: Total Coupon Match Discounts
+
+    description: >
+      Total recorded retailer coupon match discounts,
+      expressed as a positive discount amount.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: sum
+    expression: "-SUM(coupon_match_disc)"
+    unit: USD
+    additive: true
+
+    aliases:
+      - coupon match discounts
+      - coupon matching savings
+
+    limitations:
+      - Distinct from manufacturer coupon discounts.
+      - Avoid double counting overlapping discount components.
+
+
+  coupon_discount_basket_rate:
+    label: Coupon Discount Basket Rate
+
+    description: >
+      Percentage of recorded baskets containing at least
+      one transaction line with a manufacturer coupon
+      discount.
+
+    source: mart.fact_transaction
+    grain: basket
+    aggregation: ratio
+
+    expression: >
+      100.0 * COUNT(DISTINCT CASE
+        WHEN coupon_disc < 0 THEN basket_id
+      END)
+      / NULLIF(COUNT(DISTINCT basket_id), 0)
+
+    unit: percentage
+    additive: false
+
+    aliases:
+      - coupon usage basket rate
+      - baskets with manufacturer coupons
+
+    limitations:
+      - Measures recorded transaction discounts.
+      - Not a campaign coupon redemption rate.
+      - Does not measure coupons issued to households.
+
+
+  # ==========================================================
+  # CAMPAIGN AND COUPON INTELLIGENCE
+  # ==========================================================
+
+  campaign_participation_count:
+    label: Campaign Participation Count
+
+    description: >
+      Number of recorded household and campaign
+      participation combinations.
+
+    source: mart.fact_campaign_participation
+    grain: household_campaign
+    aggregation: count
+    expression: "COUNT(*)"
+    unit: count
+    additive: true
+
+    aliases:
+      - campaign participations
+      - household campaign participations
+
+    limitations:
+      - A household can participate in multiple campaigns.
+      - Participation does not imply coupon redemption.
+      - Not equivalent to distinct targeted households.
+
+
+  redeeming_households:
+    label: Redeeming Households
+
+    description: >
+      Number of distinct households with at least one
+      recorded coupon redemption in the selected scope.
+
+    source: mart.fact_coupon_redemption
+    grain: household
+    aggregation: count_distinct
+    expression: "COUNT(DISTINCT household_key)"
+    unit: count
+    additive: false
+
+    aliases:
+      - households redeeming coupons
+      - coupon responders
+      - redeeming customers
+
+    limitations:
+      - Households are not individual customers.
+      - Do not sum distinct households across campaigns.
+
+
+  coupon_redemption_events:
+    label: Coupon Redemption Events
+
+    description: >
+      Number of recorded coupon redemption events.
+
+    source: mart.fact_coupon_redemption
+    grain: household_day_coupon_campaign
+    aggregation: sum
+    expression: "SUM(redemption_count)"
+    unit: count
+    additive: true
+
+    aliases:
+      - coupon redemptions
+      - redemption events
+      - coupons redeemed
+
+    limitations:
+      - Does not identify the specific purchased product.
+      - Do not join directly to the coupon product bridge.
+      - Distinct from the number of coupon identifiers redeemed.
+
+
+  household_campaign_response_rate:
+    label: Household Campaign Response Rate
+
+    description: >
+      Percentage of household-campaign participation
+      records with at least one recorded coupon redemption.
+
+    source: mart.mart_household_campaign
+    grain: household_campaign
+    aggregation: ratio
+
+    expression: >
+      100.0 * COUNT(*) FILTER (WHERE has_redeemed)
+      / NULLIF(COUNT(*), 0)
+
+    unit: percentage
+    additive: false
+
+    aliases:
+      - campaign response rate
+      - household redemption response rate
+
+    limitations:
+      - Measures observed household-campaign response.
+      - Not redemptions divided by coupons issued.
+      - Across campaigns a household may appear multiple times.
+      - Partially observed campaigns require a coverage warning.
+      - Does not establish causal campaign effectiveness.
+
+
+  # ==========================================================
+  # PROMOTION AND DATA COVERAGE
+  # ==========================================================
+
+  transaction_promotion_match_rate:
+    label: Transaction Promotion Match Rate
+
+    description: >
+      Percentage of transaction lines with matching
+      product-store-week promotional information.
+
+    source: mart.fact_transaction
+    grain: basket_product
+    aggregation: ratio
+
+    required_relationships:
+      - transaction_promotion
+
+    expression: >
+      100.0 * COUNT(p.product_id)
+      / NULLIF(COUNT(*), 0)
+
+    unit: percentage
+    additive: false
+
+    aliases:
+      - promotion data coverage
+      - transaction promotion coverage
+
+    limitations:
+      - Requires the aggregated promotion relationship.
+      - The promotion table must use alias p.
+      - A matched record does not necessarily indicate promotion.
+      - Missing matches represent unknown promotion status.
+
+
+  household_demographic_coverage:
+    label: Household Demographic Coverage
+
+    description: >
+      Percentage of purchasing households with available
+      demographic information in the selected population.
+
+    source: mart.fact_transaction
+    grain: household
+    aggregation: ratio
+
+    required_relationships:
+      - transaction_household
+
+    expression: >
+      100.0 * COUNT(DISTINCT CASE
+        WHEN h.has_demographics THEN t.household_key
+      END)
+      / NULLIF(COUNT(DISTINCT t.household_key), 0)
+
+    unit: percentage
+    additive: false
+
+    aliases:
+      - demographic coverage
+      - customer demographic availability
+
+    limitations:
+      - Transaction table must use alias t.
+      - Household dimension must use alias h.
+      - Available demographics may not be representative.
+      - Does not measure transaction-level demographic coverage.

@@ -1,0 +1,33 @@
+@'
+# Environment and credentials
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+.streamlit/secrets.toml
+
+# Data and warehouse
+data/raw/
+data/warehouse/
+*.duckdb
+*.duckdb.wal
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Testing outputs
+.coverage
+htmlcov/
+tests/results/
+
+# Temporary files and archives
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+'@ | Set-Content -Path .gitignore -Encoding ascii

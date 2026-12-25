@@ -1,0 +1,77 @@
+{
+    "dataset": "dunnhumby_complete_journey",
+    "baseline_version": "1.0",
+    "snapshot_type": "original_historical",
+    "currency": "USD",
+
+    "raw_record_counts": {
+        "transaction_data": 2595732,
+        "causal_data": 36786524,
+        "product": 92353,
+        "coupon": 124548,
+        "campaign_table": 7208,
+        "coupon_redempt": 2318,
+        "hh_demographic": 801,
+        "campaign_desc": 30
+    },
+
+    "expected_staging_record_counts": {
+        "stg_transaction_data": 2595732,
+        "stg_causal_data": 36786524,
+        "stg_product": 92353,
+        "stg_coupon": 119384,
+        "stg_campaign_table": 7208,
+        "stg_coupon_redempt": 2318,
+        "stg_hh_demographic": 801,
+        "stg_campaign_desc": 30
+    },
+
+    "transaction_control_totals": {
+        "total_records": 2595732,
+        "total_baskets": 276484,
+        "total_households": 2500,
+        "distinct_products": 92339,
+        "distinct_stores": 582,
+        "total_quantity": 260685622,
+        "total_sales_value": "8057463.08",
+        "total_retail_discount": "-1398334.84",
+        "total_coupon_discount": "-42611.54",
+        "total_coupon_match_discount": "-7575.81",
+        "total_customer_expenditure": "8014851.54"
+    },
+
+    "data_quality_baseline": {
+        "duplicate_coupon_mappings": 5164,
+        "repeated_causal_keys": 15245,
+        "households_with_demographics": 801,
+        "households_without_demographics": 1699,
+        "transactions_without_demographics": 1168429,
+        "transactions_without_promotion_matches": 2031958,
+        "zero_quantity_records": 14466,
+        "zero_sales_records": 18879,
+        "positive_retail_discount_records": 10
+    },
+
+    "study_calendar": {
+        "first_day": 1,
+        "last_day": 711,
+        "total_days": 711,
+        "first_week": 1,
+        "last_week": 102,
+        "total_weeks": 102,
+        "week_offset_days": 2,
+        "first_week_observed_days": 5,
+        "last_week_observed_days": 6
+    },
+
+    "partially_observed_campaign": {
+        "campaign_id": "24",
+        "campaign_type": "TypeB",
+        "start_day": 659,
+        "end_day": 719,
+        "campaign_duration": 61,
+        "observed_days": 53,
+        "unobserved_days": 8,
+        "coverage_pct": 86.89
+    }
+}

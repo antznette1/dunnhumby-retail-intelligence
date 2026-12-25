@@ -1,0 +1,432 @@
+# ============================================================
+# DUNNHUMBY RETAIL INTELLIGENCE
+# Business rules and analytical guardrails
+#
+# Rules established through source documentation,
+# data profiling, validation and exploratory analysis.
+# ============================================================
+
+version: "1.0"
+
+dataset:
+
+  name: Dunnhumby Complete Journey
+  currency: USD
+  observation_type: historical
+  population: observed_households
+  calendar_type: relative_study_calendar
+
+
+# ============================================================
+# STUDY CALENDAR
+# ============================================================
+
+study_calendar:
+
+  first_day: 1
+  last_day: 711
+
+  first_week: 1
+  last_week: 102
+
+  partial_weeks:
+    - study_week: 1
+      observed_days: 5
+
+    - study_week: 102
+      observed_days: 6
+
+  observation_ramp_up:
+    start_week: 1
+    end_week: 18
+    households_observed_by_end: 2491
+    coverage_pct: 99.64
+
+  comparable_weekly_window:
+    start_week: 19
+    end_week: 101
+
+    classification: analytical_assumption
+
+    description: >
+      Proposed comparison window following the initial
+      household observation ramp-up.
+
+  rules:
+    - Do not invent actual calendar dates.
+    - Do not assign named weekdays to study days.
+    - Flag incomplete weeks in weekly comparisons.
+    - Do not interpret first observation as customer acquisition.
+    - Retain early observations for historical analysis.
+
+
+# ============================================================
+# BUSINESS RULES
+# ============================================================
+
+rules:
+
+  - id: BR001
+    category: financial
+    severity: error
+
+    title: Revenue and expenditure distinction
+
+    instruction: >
+      Retailer revenue and customer expenditure are
+      different measures. Use the metric that matches
+      the business question.
+
+
+  - id: BR002
+    category: financial
+    severity: error
+
+    title: Revenue is not profit
+
+    instruction: >
+      Do not calculate or claim profitability without
+      established cost and margin information.
+
+
+  - id: BR003
+    category: aggregation
+    severity: error
+
+    title: Correct analytical grain
+
+    instruction: >
+      Respect the defined grain of every metric.
+      Aggregate transaction lines to basket level
+      before calculating basket distribution statistics.
+
+
+  - id: BR004
+    category: aggregation
+    severity: error
+
+    title: Non-additive metrics
+
+    instruction: >
+      Do not sum distinct counts, ratios, averages,
+      medians or percentiles across overlapping groups.
+      Recalculate them from the underlying records.
+
+
+  - id: BR005
+    category: statistics
+    severity: warning
+
+    title: Mean versus median
+
+    instruction: >
+      Prefer the median when describing typical spending.
+      Use the arithmetic mean when required for
+      revenue identities and mathematical decomposition.
+      Report both where useful. Basket revenue measures monetary
+      value, not the physical size or quantity of goods in a basket.
+
+
+  - id: BR006
+    category: financial
+    severity: warning
+
+    title: Discount sign conventions
+
+    instruction: >
+      Preserve original warehouse discount signs.
+      Report discount amounts using the approved
+      semantic metric definitions.
+      Avoid double counting discount components.
+
+
+  - id: BR007
+    category: data_quality
+    severity: warning
+
+    title: Unusual expenditure
+
+    instruction: >
+      Retain zero and negative expenditure records.
+      Do not classify them as errors or fraud without
+      supporting evidence.
+
+
+  - id: BR008
+    category: data_quality
+    severity: warning
+
+    title: Recorded quantity interpretation
+
+    instruction: >
+      Recorded quantities may use different measurement
+      conventions. Do not describe their sum as the
+      number of individual physical items sold.
+
+
+  - id: BR009
+    category: customer
+    severity: error
+
+    title: Household identity
+
+    instruction: >
+      Household identifiers represent households,
+      not individual customers.
+
+
+  - id: BR010
+    category: customer
+    severity: error
+
+    title: Acquisition and churn
+
+    instruction: >
+      First and last observed purchases do not
+      establish customer acquisition or churn dates.
+
+
+  - id: BR011
+    category: demographics
+    severity: warning
+
+    title: Incomplete demographic coverage
+
+    instruction: >
+      Demographic information is available for only
+      a subset of households. Report the relevant
+      coverage and avoid unsupported generalisations.
+
+
+  - id: BR012
+    category: promotions
+    severity: error
+
+    title: Unknown promotion status
+
+    instruction: >
+      Missing promotion matches represent unknown
+      promotional information, not confirmed absence
+      of promotional activity.
+
+
+  - id: BR013
+    category: promotions
+    severity: error
+
+    title: Promotion join safety
+
+    instruction: >
+      Join transactions to the aggregated promotion
+      view using product, store and study week.
+      Do not join directly to individual promotion
+      configurations for unrestricted revenue aggregation.
+
+
+  - id: BR014
+    category: coupons
+    severity: error
+
+    title: Coupon product attribution
+
+    instruction: >
+      Coupon product mappings describe eligibility.
+      Do not attribute a redemption event to a specific
+      purchased product using the eligibility bridge.
+
+
+  - id: BR015
+    category: campaigns
+    severity: error
+
+    title: Campaign response denominator
+
+    instruction: >
+      Household campaign response measures the proportion
+      of participation records with observed redemptions.
+      It is not the proportion of issued coupons redeemed.
+
+
+  - id: BR016
+    category: campaigns
+    severity: warning
+
+    title: Personalised coupon allocation
+
+    instruction: >
+      Complete household-level coupon allocation is
+      unavailable for personalised Type A campaigns.
+      Do not assume every eligible coupon was issued
+      to every participating household.
+
+
+  - id: BR017
+    category: campaigns
+    severity: warning
+
+    title: Campaign observation coverage
+
+    instruction: >
+      Flag partially observed campaigns.
+      Observation coverage measures days within the
+      dataset window, not the proportion of revenue captured.
+
+
+  - id: BR018
+    category: causal_reasoning
+    severity: error
+
+    title: Association is not causation
+
+    instruction: >
+      Do not assert promotional involvement without measured evidence.
+      Associations and mathematical contributions are not causal effects.
+      Causal attribution requires a credible counterfactual or
+      identification design.
+
+
+  - id: BR019
+    category: statistics
+    severity: warning
+
+    title: Anomaly interpretation
+
+    instruction: >
+      Statistical anomalies warrant investigation but do not establish
+      causes, incidents, fraud or data errors. State the comparison
+      window; a single adjacent observation cannot establish a sustained
+      change in performance.
+
+
+  - id: BR020
+    category: statistics
+    severity: error
+
+    title: Revenue decomposition
+
+    instruction: >
+      Customer behaviour decomposition and departmental
+      decomposition describe the same revenue movement
+      from different perspectives.
+      Do not add their contributions together.
+
+
+  - id: BR021
+    category: reporting
+    severity: warning
+
+    title: Population scope
+
+    instruction: >
+      Metrics describe the observed dataset, not the entire retailer.
+      Label relative study periods and populations; do not assume a
+      calendar year or invent actual dates.
+
+
+  - id: BR022
+    category: reporting
+    severity: error
+
+    title: Evidence grounding
+
+    instruction: >
+      Support material claims with verified tool results, including
+      matching retained evidence. Do not invent explanations or
+      recommend repeating an investigation already completed.
+
+
+  - id: BR023
+    category: machine_learning
+    severity: error
+
+    title: Target leakage
+
+    instruction: >
+      Predictive features must contain only information
+      available at the prediction cut-off.
+      Do not use future transactions or redemption outcomes
+      to predict those same outcomes.
+
+
+  - id: BR024
+    category: machine_learning
+    severity: warning
+
+    title: Historical monitoring baseline
+
+    instruction: >
+      Retrospective anomaly detection may use the entire
+      historical comparison window.
+      Operational monitoring must exclude future
+      observations from its reference baseline.
+
+
+  - id: BR025
+    category: reporting
+    severity: error
+
+    title: Unsupported metrics
+
+    instruction: >
+      When the requested metric cannot be supported,
+      explain the missing information and offer a
+      valid alternative where appropriate.
+
+
+  - id: BR026
+    category: reporting
+    severity: error
+    title: Revenue concentration
+    instruction: >
+      For revenue dependency, lead with segment revenue divided by
+      total retailer revenue at the same period and population grain.
+      Penetration and contribution to growth are separate measures.
+      Do not judge concentration excessive without a relevant benchmark.
+
+  - id: BR027
+    category: customer
+    severity: error
+    title: Historical segmentation scope
+    instruction: >
+      State the segmentation tool's observation window and exact eligible
+      household count. Households first observed at or after its start
+      week are excluded. Recency is days relative to its final day;
+      segments are historical rather than predictions.
+
+# ============================================================
+# UNSUPPORTED BUSINESS METRICS
+# ============================================================
+
+unsupported_metrics:
+
+  profit:
+    reason: Product cost information is unavailable.
+    alternative: retailer_revenue
+
+  gross_margin:
+    reason: Cost of goods sold is unavailable.
+    alternative: retailer_revenue
+
+  customer_acquisition_rate:
+    reason: Actual customer acquisition dates are unavailable.
+    alternative: First-observed household analysis.
+
+  true_customer_churn:
+    reason: Confirmed customer departure information is unavailable.
+    alternative: Observed household inactivity.
+
+  campaign_roi:
+    reason: Campaign execution costs are unavailable.
+    alternative: household_campaign_response_rate
+
+  causal_promotional_uplift:
+    reason: A credible causal identification method is required.
+    alternative: Observed promotional sales association.
+
+  coupon_redemption_rate_per_issued_coupon:
+    reason: Complete household-level coupon issuance is unavailable.
+    alternative: household_campaign_response_rate
+
+  customer_lifetime_value:
+    reason: Lifetime revenue and cost assumptions require modelling.
+    alternative: revenue_per_household

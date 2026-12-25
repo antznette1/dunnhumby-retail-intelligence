@@ -1,0 +1,253 @@
+# ============================================================
+# DUNNHUMBY RETAIL INTELLIGENCE
+# Semantic relationship registry
+#
+# Defines approved analytical relationships, join keys,
+# cardinality and restrictions for AI-generated analysis.
+# ============================================================
+
+version: "1.0"
+
+relationships:
+
+  transaction_product:
+    left_table: mart.fact_transaction
+    right_table: mart.dim_product
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: product_id
+        right: product_id
+
+    purpose: Product and department analysis.
+
+
+  transaction_household:
+    left_table: mart.fact_transaction
+    right_table: mart.dim_household
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: household_key
+        right: household_key
+
+    purpose: Customer and demographic analysis.
+
+    limitations:
+      - Household identity does not guarantee demographic availability.
+      - Use has_demographics to identify demographic coverage.
+
+
+  transaction_store:
+    left_table: mart.fact_transaction
+    right_table: mart.dim_store
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: store_id
+        right: store_id
+
+    purpose: Store-level performance analysis.
+
+
+  transaction_study_day:
+    left_table: mart.fact_transaction
+    right_table: mart.dim_study_day
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: study_day
+        right: study_day
+
+    purpose: Daily performance analysis.
+
+
+  transaction_study_week:
+    left_table: mart.fact_transaction
+    right_table: mart.dim_study_week
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: study_week
+        right: study_week
+
+    purpose: Weekly performance and observation coverage.
+
+    limitations:
+      - Check is_partial_week before comparing weekly totals.
+
+
+  transaction_promotion:
+    left_table: mart.fact_transaction
+    right_table: mart.agg_product_store_week_promotion
+    cardinality: many_to_one
+    join_type: left
+    required_match: false
+
+    keys:
+      - left: product_id
+        right: product_id
+
+      - left: store_id
+        right: store_id
+
+      - left: study_week
+        right: study_week
+
+    purpose: Analyse recorded promotional activity.
+
+    limitations:
+      - Missing matches represent unknown promotional information.
+      - Do not replace missing promotion flags with false.
+      - Promotional associations do not establish causality.
+
+
+  redemption_coupon:
+    left_table: mart.fact_coupon_redemption
+    right_table: mart.dim_coupon_campaign
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: coupon_upc
+        right: coupon_upc
+
+      - left: campaign_id
+        right: campaign_id
+
+    purpose: Identify redeemed coupon and campaign combinations.
+
+
+  redemption_household:
+    left_table: mart.fact_coupon_redemption
+    right_table: mart.dim_household
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: household_key
+        right: household_key
+
+    purpose: Household-level coupon redemption analysis.
+
+
+  redemption_campaign:
+    left_table: mart.fact_coupon_redemption
+    right_table: mart.dim_campaign
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: campaign_id
+        right: campaign_id
+
+    purpose: Campaign-level redemption analysis.
+
+
+  participation_campaign:
+    left_table: mart.fact_campaign_participation
+    right_table: mart.dim_campaign
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: campaign_id
+        right: campaign_id
+
+    purpose: Campaign participation and reach.
+
+
+  participation_household:
+    left_table: mart.fact_campaign_participation
+    right_table: mart.dim_household
+    cardinality: many_to_one
+    join_type: left
+    required_match: true
+
+    keys:
+      - left: household_key
+        right: household_key
+
+    purpose: Household campaign participation.
+
+
+# ============================================================
+# RESTRICTED RELATIONSHIPS
+#
+# These joins are not permitted for unrestricted
+# metric aggregation.
+# ============================================================
+
+restricted_relationships:
+
+  transaction_raw_promotion:
+    left_table: mart.fact_transaction
+    right_table: mart.fact_promotion_configuration
+
+    reason: >
+      Multiple promotion configurations can exist for
+      the same product, store and study week.
+
+    risk: Transaction duplication and inflated revenue.
+
+    approved_alternative: >
+      Use mart.agg_product_store_week_promotion.
+
+
+  redemption_product_bridge:
+    left_table: mart.fact_coupon_redemption
+    right_table: mart.bridge_coupon_product
+
+    reason: >
+      A coupon can apply to multiple eligible products.
+      Redemption records do not identify the purchased product.
+
+    risk: Inflated redemption counts and false product attribution.
+
+    approved_alternative: >
+      Use mart.dim_coupon_campaign for redemption analysis.
+      Use the bridge separately for product eligibility analysis.
+
+
+  participation_redemption:
+    left_table: mart.fact_campaign_participation
+    right_table: mart.fact_coupon_redemption
+
+    reason: >
+      A participating household can redeem multiple coupons
+      within the same campaign.
+
+    risk: Inflated campaign participation counts.
+
+    approved_alternative: >
+      Use mart.mart_household_campaign, which aggregates
+      redemptions to household and campaign grain.
+
+
+  transaction_campaign_participation:
+    left_table: mart.fact_transaction
+    right_table: mart.fact_campaign_participation
+
+    reason: >
+      Households may participate in multiple campaigns,
+      including overlapping campaign periods.
+
+    risk: Duplicated revenue and unsupported campaign attribution.
+
+    approved_alternative: >
+      Use a purpose-built campaign analysis with explicit
+      observation windows and attribution rules.
